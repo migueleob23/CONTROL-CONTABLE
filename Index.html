@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contable — Control Contable</title>
+
+<!-- Google Fonts: Inter como sustituto libre de Benton Sans (fuente comercial no disponible en Google Fonts).
+     Si el usuario tiene Benton Sans instalada localmente, se usará gracias a la cadena de fallbacks. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+<!-- Font Awesome 6 -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style>
+  /* ============================================================
+     VARIABLES
+     ============================================================ */
+  :root {
+    --navy:      #004481;
+    --navy-dark: #072146;
+    --cobalt:    #1464A5;
+    --aqua:      #2DCCCD;
+    --yellow:    #F8CD51;
+    --bg:        #FFFFFF;
+    --surface:   #F4F4F4;
+    --border:    #D8DDE6;
+    --text:      #121212;
+    --muted:     #666666;
+    --success:   #1DB16C;
+    --danger:    #DA3851;
+
+    --radius:    8px;
+    --shadow:    0 2px 8px rgba(0,0,0,0.07);
+    --ring:      0 0 0 3px rgba(20,100,165,0.2);
+    --t:         200ms ease-out;
+
+    --header-h:  72px;
+  }
+
+  /* Modo oscuro */
+  [data-theme="dark"] {
+    --bg:      #0E1621;
+    --surface: #16202E;
+    --border:  #243245;
+    --text:    #F2F4F8;
+    --muted:   #9AA4B2;
+    --shadow:  0 2px 8px rgba(0,0,0,0.35);
+  }
+
+  /* ============================================================
+     RESET / BASE
+     ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Benton Sans', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    transition: background var(--t), color var(--t);
+  }
+  h1,h2,h3,h4 { font-weight: 600; margin: 0 0 .5em 0; line-height: 1.25; }
+  h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1.1rem; }
+  p  { margin: 0 0 1em 0; }
+  .subtitle { font-weight: 300; color: var(--muted); }
+  a { color: var(--cobalt); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  small { color: var(--muted); }
+
+  /* ============================================================
+     LOADING SCREEN
+     ============================================================ */
+  #loading {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--navy);
+    color: #fff;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 24px;
+    transition: opacity 400ms ease-out, visibility 400ms ease-out;
+  }
+  #loading.hidden { opacity: 0; visibility: hidden; }
+  #loading .brand {
+    font-weight: 600;
+    font-size: 2rem;
+    letter-spacing: .5px;
+  }
+  #loading .bar {
+    width: 220px; height: 4px;
+    background: rgba(255,255,255,.18);
+    border-radius: 999px; overflow: hidden;
+  }
+  #loading .bar > span {
+    display: block; width: 0%; height: 100%;
+    background: var(--aqua);
+    animation: loadbar 1.8s ease-out forwards;
+  }
+  @keyframes loadbar { from { width: 0%; } to { width: 100%; } }
+
+  /* ============================================================
+     HEADER / NAV
+     ============================================================ */
+  header.app-header {
+    position: sticky; top: 0; z-index: 100;
+    height: var(--header-h);
+    background: var(--navy);
+    color: #fff;
+    display: flex; align-items: center;
+    padding: 0 24px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.08);
+  }
+  .logo {
+    font-weight: 600; font-size: 1.5rem;
+    color: #fff; letter-spacing: .5px;
+    display: inline-flex; align-items: center; gap: 10px;
+    cursor: pointer; user-select: none;
+  }
+  .logo i { color: var(--aqua); }
+
+  nav.main-nav {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 4px;
+  }
+  nav.main-nav .nav-link {
+    color: rgba(255,255,255,.85);
+    background: transparent; border: 0;
+    font: inherit; cursor: pointer;
+    padding: 10px 14px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background var(--t), color var(--t);
+  }
+  nav.main-nav .nav-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+  nav.main-nav .nav-link.active { background: rgba(255,255,255,.15); color: #fff; }
+  nav.main-nav .nav-link.active i { color: var(--aqua); }
+
+  /* Dropdown Formatos */
+  .dropdown { position: relative; }
+  .dropdown-menu {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    min-width: 240px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 6px;
+    display: none;
+  }
+  .dropdown.open .dropdown-menu { display: block; }
+  .dropdown-menu button {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; text-align: left;
+    background: transparent; border: 0; font: inherit;
+    color: var(--text);
+    padding: 10px 12px; border-radius: 6px; cursor: pointer;
+    transition: background var(--t);
+  }
+  .dropdown-menu button:hover { background: var(--surface); }
+  .dropdown-menu button i { color: var(--cobalt); width: 16px; text-align: center; }
+
+  /* Theme toggle */
+  .icon-btn {
+    background: transparent; border: 0; color: #fff;
+    width: 40px; height: 40px; border-radius: 999px;
+    cursor: pointer; font-size: 1rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background var(--t);
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.1); }
+
+  /* Hamburger */
+  .hamburger { display: none; }
+
+  @media (max-width: 960px) {
+    nav.main-nav {
+      position: fixed; top: var(--header-h); left: 0; right: 0;
+      background: var(--navy);
+      flex-direction: column; align-items: stretch;
+      gap: 0; padding: 8px;
+      max-height: 0; overflow: hidden;
+      transition: max-height var(--t);
+    }
+    nav.main-nav.open { max-height: calc(100vh - var(--header-h)); overflow: auto; }
+    nav.main-nav .nav-link { justify-content: flex-start; border-radius: 8px; }
+    .dropdown-menu { position: static; box-shadow: none; }
+    .hamburger { display: inline-flex; margin-left: auto; }
+    .header-tools { order: -1; }
+  }
+
+  .header-tools { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
+
+  /* ============================================================
+     LAYOUT
+     ============================================================ */
+  main { padding: 32px 24px 64px; max-width: 1200px; margin: 0 auto; }
+  .page { display: none; animation: fadein var(--t); }
+  .page.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .page-head { margin-bottom: 24px; }
+  .page-head h1 { margin-bottom: 4px; }
+
+  /* ============================================================
+     CARDS / KPIs
+     ============================================================ */
+  .grid { display: grid; gap: 16px; }
+  .grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+  .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 900px) {
+    .grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+    .grid.cols-3 { grid-template-columns: repeat(2, 1fr); }
+    .grid.cols-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .grid.cols-4, .grid.cols-3 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+  }
+  [data-theme="dark"] .card { background: var(--surface); }
+
+  .kpi { display: flex; flex-direction: column; gap: 8px; }
+  .kpi .label {
+    color: var(--muted); font-size: .85rem; font-weight: 300;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .kpi .value { font-size: 1.75rem; font-weight: 600; color: var(--navy); }
+  [data-theme="dark"] .kpi .value { color: var(--aqua); }
+  .kpi .delta { font-size: .85rem; }
+  .kpi .delta.up { color: var(--success); }
+  .kpi .delta.down { color: var(--danger); }
+  .kpi .icon-bubble {
+    width: 40px; height: 40px; border-radius: 999px;
+    background: rgba(20,100,165,.1); color: var(--cobalt);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 4px;
+  }
+
+  /* ============================================================
+     BUTTONS
+     ============================================================ */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 10px 18px;
+    font: inherit; font-weight: 600;
+    cursor: pointer;
+    transition: background var(--t), color var(--t), border-color var(--t), box-shadow var(--t);
+    text-decoration: none;
+  }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-primary:hover { background: var(--cobalt); }
+  .btn-secondary { background: transparent; color: var(--navy); border-color: var(--navy); }
+  .btn-secondary:hover { background: rgba(0,68,129,.06); }
+  [data-theme="dark"] .btn-secondary { color: #fff; border-color: #fff; }
+  [data-theme="dark"] .btn-secondary:hover { background: rgba(255,255,255,.08); }
+  .btn-warn { background: var(--yellow); color: #5b4500; }
+  .btn-warn:hover { filter: brightness(.96); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--muted); }
+  .btn-ghost:hover { color: var(--text); background: var(--surface); }
+  .btn:focus-visible { outline: none; box-shadow: var(--ring); }
+  .btn-sm { padding: 6px 12px; font-size: .85rem; }
+
+  /* ============================================================
+     INPUTS / FORMS
+     ============================================================ */
+  label.field { display: block; margin-bottom: 12px; }
+  label.field > span {
+    display: block; font-size: .85rem; color: var(--muted);
+    margin-bottom: 6px; font-weight: 400;
+  }
+  .input, select.input, textarea.input {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font: inherit;
+    transition: border-color var(--t), box-shadow var(--t);
+  }
+  [data-theme="dark"] .input,
+  [data-theme="dark"] select.input,
+  [data-theme="dark"] textarea.input { background: var(--surface); }
+  .input:focus, select.input:focus, textarea.input:focus {
+    outline: none; border-color: var(--cobalt); box-shadow: var(--ring);
+  }
+  textarea.input { min-height: 80px; resize: vertical; }
+
+  .form-row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+
+  /* ============================================================
+     TABLES
+     ============================================================ */
+  .table-wrap { overflow-x: auto; }
+  table.data {
+    width: 100%; border-collapse: collapse;
+    background: var(--bg);
+  }
+  [data-theme="dark"] table.data { background: var(--surface); }
+  table.data th, table.data td {
+    padding: 12px 14px; text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: .95rem;
+  }
+  table.data th {
+    font-weight: 600; color: var(--muted);
+    background: var(--surface);
+    font-size: .8rem; text-transform: uppercase; letter-spacing: .04em;
+  }
+  table.data tbody tr:hover { background: var(--surface); }
+  table.data td[contenteditable="true"] { outline: none; }
+  table.data td[contenteditable="true"]:focus {
+    background: rgba(20,100,165,.08);
+    box-shadow: inset 0 0 0 2px var(--cobalt);
+    border-radius: 4px;
+  }
+  table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ============================================================
+     EQUIPO
+     ============================================================ */
+  .team-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); }
+  .person {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--bg);
+    transition: box-shadow var(--t), transform var(--t);
+  }
+  [data-theme="dark"] .person { background: var(--surface); }
+  .person:hover { box-shadow: var(--shadow); }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 999px;
+    background: var(--cobalt); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: .95rem; flex: 0 0 44px;
+  }
+  .person .info { flex: 1; min-width: 0; }
+  .person .info .name { font-weight: 600; }
+  .person .info .role { color: var(--muted); font-size: .85rem; }
+
+  .badge {
+    display: inline-block;
+    font-size: .75rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .badge-activo     { background: rgba(29,177,108,.12); color: var(--success); border-color: rgba(29,177,108,.3); }
+  .badge-vacaciones { background: rgba(45,204,205,.15); color: #0c8a8b; border-color: rgba(45,204,205,.4); }
+  .badge-permiso    { background: rgba(248,205,81,.2); color: #8a6800; border-color: rgba(248,205,81,.5); }
+  .badge-baja       { background: rgba(218,56,81,.12); color: var(--danger); border-color: rgba(218,56,81,.3); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 999px; padding: 6px 14px;
+    font: inherit; font-size: .85rem; cursor: pointer;
+    transition: background var(--t), color var(--t), border-color var(--t);
+  }
+  .chip:hover { border-color: var(--cobalt); }
+  .chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  /* ============================================================
+     REUNIONES
+     ============================================================ */
+  .meeting {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--bg);
+  }
+  [data-theme="dark"] .meeting { background: var(--surface); }
+  .meeting + .meeting { margin-top: 10px; }
+  .meeting .when {
+    flex: 0 0 96px; text-align: center;
+    background: var(--surface); border-radius: var(--radius);
+    padding: 10px; border: 1px solid var(--border);
+  }
+  .meeting .when .d { font-size: 1.4rem; font-weight: 600; color: var(--navy); }
+  [data-theme="dark"] .meeting .when .d { color: var(--aqua); }
+  .meeting .when .m { font-size: .75rem; text-transform: uppercase; color: var(--muted); }
+  .meeting .body { flex: 1; min-width: 0; }
+  .meeting .body .title { font-weight: 600; }
+  .meeting .body .meta { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .meeting .body .notes { margin-top: 6px; font-size: .9rem; }
+
+  /* ============================================================
+     FORMATOS (subsecciones)
+     ============================================================ */
+  .subpage { display: none; }
+  .subpage.active { display: block; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .toolbar .spacer { flex: 1; }
+
+  /* ============================================================
+     ADMIN
+     ============================================================ */
+  .lock-screen {
+    max-width: 420px; margin: 40px auto; text-align: center;
+    padding: 28px;
+  }
+  .lock-screen .lock-icon {
+    width: 64px; height: 64px; border-radius: 999px;
+    background: rgba(0,68,129,.08); color: var(--navy);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; margin-bottom: 12px;
+  }
+  [data-theme="dark"] .lock-screen .lock-icon { background: rgba(45,204,205,.12); color: var(--aqua); }
+
+  /* ============================================================
+     FOOTER
+     ============================================================ */
+  footer.app-footer {
+    background: var(--navy-dark);
+    color: #fff;
+    padding: 28px 24px;
+    margin-top: 48px;
+  }
+  footer.app-footer .inner {
+    max-width: 1200px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 16px;
+    align-items: center; justify-content: space-between;
+    font-size: .9rem;
+  }
+  footer.app-footer a { color: rgba(255,255,255,.85); }
+  footer.app-footer a:hover { color: #fff; }
+
+  /* ============================================================
+     UTIL
+     ============================================================ */
+  .muted { color: var(--muted); }
+  .row-gap-16 > * + * { margin-top: 16px; }
+  .empty {
+    padding: 24px; text-align: center; color: var(--muted);
+    border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+
+  .chart-box { position: relative; height: 320px; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     LOADING SCREEN
+     ============================================================ -->
+<div id="loading" role="status" aria-live="polite">
+  <div class="brand"><i class="fa-solid fa-coins"></i> Contable</div>
+  <div class="bar"><span></span></div>
+  <small style="opacity:.8">Cargando…</small>
+</div>
+
+<!-- ============================================================
+     HEADER
+     ============================================================ -->
+<header class="app-header">
+  <div class="logo" data-nav="home" role="button" tabindex="0" aria-label="Ir a inicio">
+    <i class="fa-solid fa-coins" aria-hidden="true"></i> Contable
+  </div>
+
+  <button class="icon-btn hamburger" id="hamburgerBtn" aria-label="Abrir menú" aria-controls="mainNav" aria-expanded="false">
+    <i class="fa-solid fa-bars"></i>
+  </button>
+
+  <nav class="main-nav" id="mainNav" aria-label="Principal">
+    <button class="nav-link active" data-nav="home"><i class="fa-solid fa-house"></i> Home</button>
+    <button class="nav-link" data-nav="dashboard"><i class="fa-solid fa-chart-column"></i> Dashboard</button>
+    <button class="nav-link" data-nav="equipo"><i class="fa-solid fa-users"></i> Equipo</button>
+    <button class="nav-link" data-nav="reunion"><i class="fa-regular fa-calendar-plus"></i> Agendar Reunión</button>
+
+    <div class="dropdown" id="formatosDropdown">
+      <button class="nav-link" id="formatosToggle" aria-haspopup="true" aria-expanded="false">
+        <i class="fa-solid fa-table-list"></i> Formatos <i class="fa-solid fa-chevron-down" style="font-size:.7em"></i>
+      </button>
+      <div class="dropdown-menu" role="menu">
+        <button data-nav="formatos" data-sub="asientos" role="menuitem">
+          <i class="fa-solid fa-book"></i> Formato de asientos
+        </button>
+        <button data-nav="formatos" data-sub="inventarios" role="menuitem">
+          <i class="fa-solid fa-boxes-stacked"></i> Formato de inventarios
+        </button>
+      </div>
+    </div>
+
+    <a class="nav-link" href="#" target="_blank" rel="noopener" id="horasLink">
+      <i class="fa-regular fa-clock"></i> Control de Horas <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:.7em"></i>
+    </a>
+
+    <button class="nav-link" data-nav="admin"><i class="fa-solid fa-user-shield"></i> Admin</button>
+  </nav>
+
+  <div class="header-tools">
+    <button class="icon-btn" id="themeToggle" aria-label="Cambiar tema">
+      <i class="fa-solid fa-moon" id="themeIcon"></i>
+    </button>
+  </div>
+</header>
+
+<!-- ============================================================
+     MAIN
+     ============================================================ -->
+<main>
+
+  <!-- HOME -->
+  <section class="page active" id="page-home" data-page="home">
+    <div class="page-head">
+      <h1>Bienvenido</h1>
+      <p class="subtitle">Resumen general de la actividad contable.</p>
+    </div>
+
+    <div class="grid cols-4" id="kpiGrid">
+      <div class="card kpi">
+        <div class="icon-bubble"><i class="fa-solid fa-arrow-trend-up"></i></div>
+        <div class="label">Ingresos del mes</div>
+        <div class="value" id="kpiIngresos">€ 48.250</div>
+        <div class="delta up"><i class="fa-solid fa-caret-up"></i> 6,4% vs mes anterior</div>
+      </div>
+      <div class="card kpi">
+        <div class="icon-bubble"><i class="fa-solid fa-arrow-trend-down"></i></div>
+        <div class="label">Gastos del mes</div>
+        <div class="value" id="kpiGastos">€ 31.940</div>
+        <div class="delta down"><i class="fa-solid fa-caret-down"></i> 2,1% vs mes anterior</div>
+      </div>
+      <div class="card kpi">
+        <div class="icon-bubble"><i class="fa-solid fa-scale-balanced"></i></div>
+        <div class="label">Balance</div>
+        <div class="value" id="kpiBalance">€ 16.310</div>
+        <div class="delta up"><i class="fa-solid fa-caret-up"></i> Saludable</div>
+      </div>
+      <div class="card kpi">
+        <div class="icon-bubble"><i class="fa-solid fa-file-invoice"></i></div>
+        <div class="label">Asientos registrados</div>
+        <div class="value" id="kpiAsientos">128</div>
+        <div class="delta"><span class="muted">en el periodo</span></div>
+      </div>
+    </div>
+
+    <div class="grid cols-2" style="margin-top:16px;">
+      <div class="card">
+        <h3><i class="fa-solid fa-bolt" style="color:var(--cobalt)"></i> Accesos rápidos</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;">
+          <button class="btn btn-primary" data-nav="reunion"><i class="fa-regular fa-calendar-plus"></i> Nueva reunión</button>
+          <button class="btn btn-secondary" data-nav="formatos" data-sub="asientos"><i class="fa-solid fa-plus"></i> Nuevo asiento</button>
+          <button class="btn btn-secondary" data-nav="dashboard"><i class="fa-solid fa-chart-column"></i> Ver dashboard</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3><i class="fa-regular fa-bell" style="color:var(--yellow)"></i> Avisos</h3>
+        <ul style="padding-left:18px; margin:8px 0 0;">
+          <li>3 facturas pendientes de conciliación.</li>
+          <li>Cierre mensual programado para el día 30.</li>
+          <li>Nueva versión de plantillas disponible.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="page" id="page-dashboard" data-page="dashboard">
+    <div class="page-head">
+      <h1>Dashboard</h1>
+      <p class="subtitle">Ingresos y gastos del ejercicio.</p>
+    </div>
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Ingresos vs Gastos (mensual)</h3>
+        <div class="chart-box"><canvas id="chartBar"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Distribución de gastos</h3>
+        <div class="chart-box"><canvas id="chartDoughnut"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EQUIPO -->
+  <section class="page" id="page-equipo" data-page="equipo">
+    <div class="page-head">
+      <h1>Equipo</h1>
+      <p class="subtitle">Personas y estado actual.</p>
+    </div>
+
+    <div class="filters" id="teamFilters" role="tablist" aria-label="Filtrar por estado">
+      <button class="chip active" data-filter="todos">Todos</button>
+      <button class="chip" data-filter="Activo">Activo</button>
+      <button class="chip" data-filter="Vacaciones">Vacaciones</button>
+      <button class="chip" data-filter="Permiso">Permiso</button>
+      <button class="chip" data-filter="Baja">Baja</button>
+    </div>
+
+    <div class="team-list" id="teamList"></div>
+  </section>
+
+  <!-- REUNIÓN -->
+  <section class="page" id="page-reunion" data-page="reunion">
+    <div class="page-head">
+      <h1>Agendar reunión</h1>
+      <p class="subtitle">Programa una nueva reunión y consulta las próximas.</p>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Nueva reunión</h3>
+        <form id="meetingForm" autocomplete="off">
+          <label class="field">
+            <span>Título</span>
+            <input class="input" type="text" id="mTitulo" required maxlength="120" placeholder="p. ej. Cierre mensual">
+          </label>
+          <div class="form-row">
+            <label class="field">
+              <span>Fecha</span>
+              <input class="input" type="date" id="mFecha" required>
+            </label>
+            <label class="field">
+              <span>Hora</span>
+              <input class="input" type="time" id="mHora" required>
+            </label>
+          </div>
+          <label class="field">
+            <span>Participantes</span>
+            <input class="input" type="text" id="mParticipantes" placeholder="Separados por coma">
+          </label>
+          <label class="field">
+            <span>Notas</span>
+            <textarea class="input" id="mNotas" placeholder="Agenda, enlaces, recordatorios…"></textarea>
+          </label>
+          <div style="display:flex; gap:8px;">
+            <button type="submit" class="btn btn-primary"><i class="fa-regular fa-calendar-plus"></i> Agendar</button>
+            <button type="reset" class="btn btn-ghost">Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Reuniones agendadas</h3>
+        <div id="meetingList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FORMATOS -->
+  <section class="page" id="page-formatos" data-page="formatos">
+    <div class="page-head">
+      <h1>Formatos</h1>
+      <p class="subtitle">Selecciona el formato que deseas trabajar.</p>
+    </div>
+
+    <div class="toolbar">
+      <button class="chip active" data-sub-trigger="asientos"><i class="fa-solid fa-book"></i> Formato de asientos</button>
+      <button class="chip" data-sub-trigger="inventarios"><i class="fa-solid fa-boxes-stacked"></i> Formato de inventarios</button>
+    </div>
+
+    <!-- Asientos -->
+    <div class="subpage active" id="sub-asientos" data-sub="asientos">
+      <div class="card">
+        <div class="toolbar">
+          <h3 style="margin:0;">Asientos contables</h3>
+          <div class="spacer"></div>
+          <button class="btn btn-secondary btn-sm" id="addAsientoBtn"><i class="fa-solid fa-plus"></i> Añadir fila</button>
+          <button class="btn btn-ghost btn-sm" id="clearAsientosBtn"><i class="fa-regular fa-trash-can"></i> Vaciar</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="tablaAsientos">
+            <thead>
+              <tr>
+                <th style="width:140px;">Fecha</th>
+                <th>Descripción</th>
+                <th style="width:140px;">Debe</th>
+                <th style="width:140px;">Haber</th>
+                <th style="width:60px;"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot>
+              <tr>
+                <th colspan="2" style="text-align:right;">Totales</th>
+                <th class="num" id="totalDebe">0,00</th>
+                <th class="num" id="totalHaber">0,00</th>
+                <th></th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventarios -->
+    <div class="subpage" id="sub-inventarios" data-sub="inventarios">
+      <div class="card">
+        <div class="toolbar">
+          <h3 style="margin:0;">Inventario</h3>
+          <div class="spacer"></div>
+          <button class="btn btn-secondary btn-sm" id="addInventarioBtn"><i class="fa-solid fa-plus"></i> Añadir fila</button>
+          <button class="btn btn-ghost btn-sm" id="clearInventarioBtn"><i class="fa-regular fa-trash-can"></i> Vaciar</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="tablaInventario">
+            <thead>
+              <tr>
+                <th>Artículo</th>
+                <th style="width:120px;">Cantidad</th>
+                <th style="width:160px;">Valor unitario</th>
+                <th style="width:160px;">Total</th>
+                <th style="width:60px;"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot>
+              <tr>
+                <th colspan="3" style="text-align:right;">Total inventario</th>
+                <th class="num" id="totalInventario">0,00</th>
+                <th></th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="page" id="page-admin" data-page="admin">
+    <div class="page-head">
+      <h1>Administración</h1>
+      <p class="subtitle">Sección protegida.</p>
+    </div>
+
+    <div id="adminLocked">
+      <div class="card lock-screen">
+        <div class="lock-icon"><i class="fa-solid fa-lock"></i></div>
+        <h3>Acceso restringido</h3>
+        <p class="muted">Introduce el PIN de administración para continuar.</p>
+        <form id="adminForm" style="display:flex; gap:8px; justify-content:center; margin-top:8px;">
+          <input class="input" type="password" id="adminPin" maxlength="12" placeholder="PIN" style="max-width:180px; text-align:center;">
+          <button class="btn btn-primary" type="submit"><i class="fa-solid fa-unlock"></i> Entrar</button>
+        </form>
+        <small class="muted" style="display:block; margin-top:10px;">PIN por defecto: <code>1234</code></small>
+      </div>
+    </div>
+
+    <div id="adminPanel" style="display:none;">
+      <div class="grid cols-3">
+        <div class="card kpi">
+          <div class="icon-bubble"><i class="fa-solid fa-users"></i></div>
+          <div class="label">Usuarios</div>
+          <div class="value" id="adminUsers">12</div>
+          <small class="muted">activos en el sistema</small>
+        </div>
+        <div class="card kpi">
+          <div class="icon-bubble"><i class="fa-solid fa-database"></i></div>
+          <div class="label">Registros</div>
+          <div class="value" id="adminRecords">1.284</div>
+          <small class="muted">en este ejercicio</small>
+        </div>
+        <div class="card kpi">
+          <div class="icon-bubble"><i class="fa-solid fa-shield-halved"></i></div>
+          <div class="label">Estado</div>
+          <div class="value" style="color:var(--success)">OK</div>
+          <small class="muted">copia de seguridad reciente</small>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3>Acciones</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="adminBackup"><i class="fa-solid fa-cloud-arrow-down"></i> Backup</button>
+          <button class="btn btn-secondary" id="adminAudit"><i class="fa-solid fa-clipboard-list"></i> Auditoría</button>
+          <button class="btn btn-warn" id="adminClearLocal"><i class="fa-solid fa-eraser"></i> Limpiar caché local</button>
+          <button class="btn btn-ghost" id="adminLogout"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión admin</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================================================
+     FOOTER
+     ============================================================ -->
+<footer class="app-footer">
+  <div class="inner">
+    <div>© <span id="year"></span> Contable — Control contable</div>
+    <div style="display:flex; gap:16px;">
+      <a href="#" onclick="return false;">Privacidad</a>
+      <a href="#" onclick="return false;">Términos</a>
+      <a href="#" onclick="return false;">Soporte</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+   LOADING SCREEN
+   ============================================================ */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const l = document.getElementById('loading');
+    if (l) l.classList.add('hidden');
+    setTimeout(() => l && l.remove(), 500);
+  }, 2000);
+});
+
+/* ============================================================
+   THEME TOGGLE
+   ============================================================ */
+(function () {
+  const root = document.documentElement;
+  const btn = document.getElementById('themeToggle');
+  const icon = document.getElementById('themeIcon');
+  const saved = localStorage.getItem('cc_theme');
+  if (saved === 'dark') {
+    root.setAttribute('data-theme', 'dark');
+    icon.classList.remove('fa-moon'); icon.classList.add('fa-sun');
+  }
+  btn.addEventListener('click', () => {
+    const isDark = root.getAttribute('data-theme') === 'dark';
+    if (isDark) {
+      root.removeAttribute('data-theme');
+      icon.classList.remove('fa-sun'); icon.classList.add('fa-moon');
+      localStorage.setItem('cc_theme', 'light');
+    } else {
+      root.setAttribute('data-theme', 'dark');
+      icon.classList.remove('fa-moon'); icon.classList.add('fa-sun');
+      localStorage.setItem('cc_theme', 'dark');
+    }
+    // Repintar gráficos para que tomen colores nuevos del eje
+    if (window._charts) {
+      Object.values(window._charts).forEach(c => c && c.update());
+    }
+  });
+})();
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+const pages = document.querySelectorAll('.page');
+const navLinks = document.querySelectorAll('.nav-link[data-nav]');
+
+function navigate(target, sub) {
+  pages.forEach(p => p.classList.toggle('active', p.dataset.page === target));
+  navLinks.forEach(l => l.classList.toggle('active', l.dataset.nav === target));
+  if (target === 'formatos' && sub) showSub(sub);
+  // Cerrar menús
+  document.getElementById('mainNav').classList.remove('open');
+  document.getElementById('hamburgerBtn').setAttribute('aria-expanded', 'false');
+  document.getElementById('formatosDropdown').classList.remove('open');
+  document.getElementById('formatosToggle').setAttribute('aria-expanded', 'false');
+  // Lazy charts
+  if (target === 'dashboard') initCharts();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.querySelectorAll('[data-nav]').forEach(el => {
+  el.addEventListener('click', e => {
+    const t = el.dataset.nav;
+    const sub = el.dataset.sub;
+    if (!t) return;
+    e.preventDefault();
+    navigate(t, sub);
+  });
+});
+
+/* Hamburger */
+document.getElementById('hamburgerBtn').addEventListener('click', () => {
+  const nav = document.getElementById('mainNav');
+  const open = nav.classList.toggle('open');
+  document.getElementById('hamburgerBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+
+/* Dropdown Formatos */
+const fDrop = document.getElementById('formatosDropdown');
+const fTog = document.getElementById('formatosToggle');
+fTog.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = fDrop.classList.toggle('open');
+  fTog.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+document.addEventListener('click', e => {
+  if (!fDrop.contains(e.target)) {
+    fDrop.classList.remove('open');
+    fTog.setAttribute('aria-expanded', 'false');
+  }
+});
+
+/* ============================================================
+   EQUIPO
+   ============================================================ */
+const team = [
+  { nombre: 'Lucía Hernández', cargo: 'Contable senior',     estado: 'Activo' },
+  { nombre: 'Marcos Pérez',    cargo: 'Auxiliar contable',   estado: 'Activo' },
+  { nombre: 'Ana López',       cargo: 'Responsable fiscal',  estado: 'Vacaciones' },
+  { nombre: 'Diego Ramírez',   cargo: 'Analista financiero', estado: 'Permiso' },
+  { nombre: 'Sara Núñez',      cargo: 'Auditora',            estado: 'Activo' },
+  { nombre: 'Iván Torres',     cargo: 'Tesorería',           estado: 'Baja' },
+  { nombre: 'Elena Soto',      cargo: 'Contable junior',     estado: 'Activo' },
+  { nombre: 'Pablo Ruiz',      cargo: 'Controller',          estado: 'Vacaciones' },
+];
+
+function initials(name) {
+  return name.split(/\s+/).slice(0,2).map(s => s[0]).join('').toUpperCase();
+}
+function badgeClass(estado) {
+  return 'badge badge-' + estado.toLowerCase();
+}
+function renderTeam(filter = 'todos') {
+  const list = document.getElementById('teamList');
+  const items = team.filter(p => filter === 'todos' || p.estado === filter);
+  if (!items.length) {
+    list.innerHTML = '<div class="empty">Sin resultados para este filtro.</div>';
+    return;
+  }
+  list.innerHTML = items.map(p => `
+    <div class="person">
+      <div class="avatar" aria-hidden="true">${initials(p.nombre)}</div>
+      <div class="info">
+        <div class="name">${escapeHtml(p.nombre)}</div>
+        <div class="role">${escapeHtml(p.cargo)}</div>
+      </div>
+      <span class="${badgeClass(p.estado)}">${p.estado}</span>
+    </div>
+  `).join('');
+}
+document.getElementById('teamFilters').addEventListener('click', e => {
+  const btn = e.target.closest('.chip'); if (!btn) return;
+  document.querySelectorAll('#teamFilters .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderTeam(btn.dataset.filter);
+});
+renderTeam();
+
+/* ============================================================
+   REUNIONES
+   ============================================================ */
+let meetings = JSON.parse(localStorage.getItem('cc_meetings') || '[]');
+function saveMeetings() { localStorage.setItem('cc_meetings', JSON.stringify(meetings)); }
+const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
+function renderMeetings() {
+  const c = document.getElementById('meetingList');
+  if (!meetings.length) { c.innerHTML = '<div class="empty">No hay reuniones agendadas.</div>'; return; }
+  // Orden cronológico
+  const sorted = [...meetings].sort((a,b) => (a.fecha+a.hora).localeCompare(b.fecha+b.hora));
+  c.innerHTML = sorted.map(m => {
+    const d = new Date(m.fecha + 'T' + (m.hora||'00:00'));
+    const dia = isNaN(d) ? '--' : d.getDate();
+    const mes = isNaN(d) ? '---' : MESES[d.getMonth()];
+    return `
+      <div class="meeting">
+        <div class="when">
+          <div class="d">${dia}</div>
+          <div class="m">${mes}</div>
+        </div>
+        <div class="body">
+          <div class="title">${escapeHtml(m.titulo)}</div>
+          <div class="meta">
+            <i class="fa-regular fa-clock"></i> ${escapeHtml(m.hora||'')}
+            ${m.participantes ? '· <i class="fa-solid fa-users"></i> ' + escapeHtml(m.participantes) : ''}
+          </div>
+          ${m.notas ? '<div class="notes">' + escapeHtml(m.notas) + '</div>' : ''}
+        </div>
+        <button class="btn btn-ghost btn-sm" data-del-meeting="${m.id}" aria-label="Eliminar reunión">
+          <i class="fa-regular fa-trash-can"></i>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+document.getElementById('meetingForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const m = {
+    id: Date.now().toString(36),
+    titulo: document.getElementById('mTitulo').value.trim(),
+    fecha:  document.getElementById('mFecha').value,
+    hora:   document.getElementById('mHora').value,
+    participantes: document.getElementById('mParticipantes').value.trim(),
+    notas:  document.getElementById('mNotas').value.trim(),
+  };
+  if (!m.titulo || !m.fecha || !m.hora) return;
+  meetings.push(m); saveMeetings(); renderMeetings();
+  e.target.reset();
+});
+document.getElementById('meetingList').addEventListener('click', e => {
+  const b = e.target.closest('[data-del-meeting]'); if (!b) return;
+  meetings = meetings.filter(x => x.id !== b.dataset.delMeeting);
+  saveMeetings(); renderMeetings();
+});
+renderMeetings();
+
+/* ============================================================
+   FORMATOS — subnav
+   ============================================================ */
+function showSub(sub) {
+  document.querySelectorAll('.subpage').forEach(s => s.classList.toggle('active', s.dataset.sub === sub));
+  document.querySelectorAll('[data-sub-trigger]').forEach(b => b.classList.toggle('active', b.dataset.subTrigger === sub));
+}
+document.querySelectorAll('[data-sub-trigger]').forEach(b => {
+  b.addEventListener('click', () => showSub(b.dataset.subTrigger));
+});
+
+/* ============================================================
+   FORMATO ASIENTOS
+   ============================================================ */
+const fmt = n => (Number(n)||0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const parseNum = s => {
+  if (s == null) return 0;
+  const n = parseFloat(String(s).replace(/\./g,'').replace(',','.'));
+  return isNaN(n) ? 0 : n;
+};
+const todayISO = () => new Date().toISOString().slice(0,10);
+
+let asientos = JSON.parse(localStorage.getItem('cc_asientos') || 'null') || [
+  { fecha: todayISO(), desc: 'Saldo inicial caja',     debe: 1000, haber: 0 },
+  { fecha: todayISO(), desc: 'Compra material oficina', debe: 0,    haber: 120 },
+];
+function saveAsientos() { localStorage.setItem('cc_asientos', JSON.stringify(asientos)); }
+function renderAsientos() {
+  const tb = document.querySelector('#tablaAsientos tbody');
+  tb.innerHTML = asientos.map((a,i) => `
+    <tr data-idx="${i}">
+      <td contenteditable="true" data-field="fecha">${escapeHtml(a.fecha||'')}</td>
+      <td contenteditable="true" data-field="desc">${escapeHtml(a.desc||'')}</td>
+      <td class="num" contenteditable="true" data-field="debe">${fmt(a.debe)}</td>
+      <td class="num" contenteditable="true" data-field="haber">${fmt(a.haber)}</td>
+      <td><button class="btn btn-ghost btn-sm" data-del-asiento="${i}" aria-label="Eliminar fila"><i class="fa-regular fa-trash-can"></i></button></td>
+    </tr>
+  `).join('');
+  let td=0, th=0; asientos.forEach(a => { td += parseNum(a.debe); th += parseNum(a.haber); });
+  document.getElementById('totalDebe').textContent  = fmt(td);
+  document.getElementById('totalHaber').textContent = fmt(th);
+}
+document.getElementById('addAsientoBtn').addEventListener('click', () => {
+  asientos.push({ fecha: todayISO(), desc: '', debe: 0, haber: 0 });
+  saveAsientos(); renderAsientos();
+});
+document.getElementById('clearAsientosBtn').addEventListener('click', () => {
+  if (!confirm('¿Vaciar todos los asientos?')) return;
+  asientos = []; saveAsientos(); renderAsientos();
+});
+document.querySelector('#tablaAsientos tbody').addEventListener('click', e => {
+  const b = e.target.closest('[data-del-asiento]'); if (!b) return;
+  asientos.splice(parseInt(b.dataset.delAsiento,10), 1);
+  saveAsientos(); renderAsientos();
+});
+document.querySelector('#tablaAsientos tbody').addEventListener('blur', e => {
+  const td = e.target.closest('td[contenteditable]'); if (!td) return;
+  const tr = td.closest('tr'); const i = parseInt(tr.dataset.idx,10);
+  const f = td.dataset.field;
+  if (f === 'debe' || f === 'haber') {
+    asientos[i][f] = parseNum(td.textContent);
+    td.textContent = fmt(asientos[i][f]);
+  } else {
+    asientos[i][f] = td.textContent.trim();
+  }
+  saveAsientos(); renderAsientos();
+}, true);
+renderAsientos();
+
+/* ============================================================
+   FORMATO INVENTARIOS
+   ============================================================ */
+let inventario = JSON.parse(localStorage.getItem('cc_inventario') || 'null') || [
+  { articulo: 'Resma de papel A4', cantidad: 10, valor: 4.50 },
+  { articulo: 'Tóner impresora',   cantidad: 3,  valor: 65.00 },
+];
+function saveInventario() { localStorage.setItem('cc_inventario', JSON.stringify(inventario)); }
+function renderInventario() {
+  const tb = document.querySelector('#tablaInventario tbody');
+  tb.innerHTML = inventario.map((it,i) => {
+    const total = (parseNum(it.cantidad) * parseNum(it.valor));
+    return `
+      <tr data-idx="${i}">
+        <td contenteditable="true" data-field="articulo">${escapeHtml(it.articulo||'')}</td>
+        <td class="num" contenteditable="true" data-field="cantidad">${fmt(it.cantidad)}</td>
+        <td class="num" contenteditable="true" data-field="valor">${fmt(it.valor)}</td>
+        <td class="num">${fmt(total)}</td>
+        <td><button class="btn btn-ghost btn-sm" data-del-inv="${i}" aria-label="Eliminar fila"><i class="fa-regular fa-trash-can"></i></button></td>
+      </tr>
+    `;
+  }).join('');
+  const total = inventario.reduce((s,it) => s + parseNum(it.cantidad) * parseNum(it.valor), 0);
+  document.getElementById('totalInventario').textContent = fmt(total);
+}
+document.getElementById('addInventarioBtn').addEventListener('click', () => {
+  inventario.push({ articulo: '', cantidad: 0, valor: 0 });
+  saveInventario(); renderInventario();
+});
+document.getElementById('clearInventarioBtn').addEventListener('click', () => {
+  if (!confirm('¿Vaciar todo el inventario?')) return;
+  inventario = []; saveInventario(); renderInventario();
+});
+document.querySelector('#tablaInventario tbody').addEventListener('click', e => {
+  const b = e.target.closest('[data-del-inv]'); if (!b) return;
+  inventario.splice(parseInt(b.dataset.delInv,10), 1);
+  saveInventario(); renderInventario();
+});
+document.querySelector('#tablaInventario tbody').addEventListener('blur', e => {
+  const td = e.target.closest('td[contenteditable]'); if (!td) return;
+  const tr = td.closest('tr'); const i = parseInt(tr.dataset.idx,10);
+  const f = td.dataset.field;
+  if (f === 'cantidad' || f === 'valor') {
+    inventario[i][f] = parseNum(td.textContent);
+  } else {
+    inventario[i][f] = td.textContent.trim();
+  }
+  saveInventario(); renderInventario();
+}, true);
+renderInventario();
+
+/* ============================================================
+   ADMIN (PIN)
+   ============================================================ */
+const ADMIN_PIN = '1234';
+function lockAdmin() {
+  document.getElementById('adminLocked').style.display = '';
+  document.getElementById('adminPanel').style.display  = 'none';
+  document.getElementById('adminPin').value = '';
+}
+function unlockAdmin() {
+  document.getElementById('adminLocked').style.display = 'none';
+  document.getElementById('adminPanel').style.display  = '';
+}
+document.getElementById('adminForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = document.getElementById('adminPin').value.trim();
+  if (v === ADMIN_PIN) unlockAdmin();
+  else { alert('PIN incorrecto'); document.getElementById('adminPin').value=''; }
+});
+document.getElementById('adminLogout').addEventListener('click', lockAdmin);
+document.getElementById('adminBackup').addEventListener('click', () => {
+  const data = {
+    asientos, inventario, meetings,
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'contable-backup.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('adminAudit').addEventListener('click', () => {
+  alert('Auditoría: ' + asientos.length + ' asientos, ' + inventario.length + ' artículos, ' + meetings.length + ' reuniones.');
+});
+document.getElementById('adminClearLocal').addEventListener('click', () => {
+  if (!confirm('Esto borrará los datos locales (asientos, inventario, reuniones). ¿Continuar?')) return;
+  ['cc_asientos','cc_inventario','cc_meetings'].forEach(k => localStorage.removeItem(k));
+  asientos = []; inventario = []; meetings = [];
+  renderAsientos(); renderInventario(); renderMeetings();
+  alert('Caché local limpiada.');
+});
+
+/* ============================================================
+   CHARTS (lazy)
+   ============================================================ */
+window._charts = {};
+function chartColors() {
+  const cs = getComputedStyle(document.documentElement);
+  return {
+    navy:    cs.getPropertyValue('--navy').trim()    || '#004481',
+    cobalt:  cs.getPropertyValue('--cobalt').trim()  || '#1464A5',
+    aqua:    cs.getPropertyValue('--aqua').trim()    || '#2DCCCD',
+    yellow:  cs.getPropertyValue('--yellow').trim()  || '#F8CD51',
+    success: cs.getPropertyValue('--success').trim() || '#1DB16C',
+    danger:  cs.getPropertyValue('--danger').trim()  || '#DA3851',
+    text:    cs.getPropertyValue('--text').trim()    || '#121212',
+    muted:   cs.getPropertyValue('--muted').trim()   || '#666666',
+    border:  cs.getPropertyValue('--border').trim()  || '#D8DDE6',
+  };
+}
+function initCharts() {
+  if (window._charts.bar && window._charts.doughnut) return;
+  const c = chartColors();
+  Chart.defaults.font.family = "'Benton Sans','Inter','Helvetica Neue',Arial,sans-serif";
+  Chart.defaults.color = c.muted;
+  Chart.defaults.borderColor = c.border;
+
+  const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const bar = document.getElementById('chartBar');
+  if (bar && !window._charts.bar) {
+    window._charts.bar = new Chart(bar, {
+      type: 'bar',
+      data: {
+        labels: meses,
+        datasets: [
+          { label: 'Ingresos', data: [42,45,48,50,47,52,55,53,49,51,54,58], backgroundColor: c.navy, borderRadius: 4 },
+          { label: 'Gastos',   data: [30,32,29,33,31,34,36,35,32,33,35,37], backgroundColor: c.aqua, borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: c.border } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+  const dn = document.getElementById('chartDoughnut');
+  if (dn && !window._charts.doughnut) {
+    window._charts.doughnut = new Chart(dn, {
+      type: 'doughnut',
+      data: {
+        labels: ['Personal', 'Suministros', 'Servicios', 'Impuestos', 'Otros'],
+        datasets: [{
+          data: [42, 18, 14, 16, 10],
+          backgroundColor: [c.navy, c.cobalt, c.aqua, c.yellow, c.success],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '62%',
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+document.getElementById('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
